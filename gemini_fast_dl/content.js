@@ -460,6 +460,137 @@
     setBtnTempState(btn, "复制失败", oldText);
   }
 
+  async function saveImageToStash(img, btn) {
+    const stash = window.__geminiFastDlStash;
+    if (!stash || typeof stash.addImageBlob !== "function") return;
+
+    const src = img.currentSrc || img.src || "";
+    const gifHint = isGifSrc(src);
+    if (
+      !img.complete ||
+      (!gifHint && img.naturalWidth < 120 && img.naturalHeight < 120)
+    ) {
+      return;
+    }
+
+    const oldText = btn ? btn.textContent : "📥存入";
+    if (btn) {
+      btn.textContent = "存入中...";
+      btn.disabled = true;
+    }
+
+    try {
+      let blob = null;
+      const orig = await getOriginalMediaBlob(src);
+      if (orig?.blob) {
+        blob = orig.blob;
+      } else {
+        blob = await elementToPngBlob(
+          img,
+          img.naturalWidth,
+          img.naturalHeight
+        );
+      }
+      const name = `gemini_${formatTimestamp()}_${img.naturalWidth}x${img.naturalHeight}`;
+      await stash.addImageBlob(blob, name);
+      setBtnTempState(btn, "已存入", oldText);
+    } catch (err) {
+      console.warn("[Gemini秒下] 存入素材箱失败:", err);
+      setBtnTempState(btn, "存入失败", oldText);
+    }
+  }
+
+  async function saveVideoToStash(video, btn) {
+    const stash = window.__geminiFastDlStash;
+    if (!stash || typeof stash.addVideoBlob !== "function") return;
+
+    const src = getVideoSrc(video);
+    const oldText = btn ? btn.textContent : "📥存入";
+    if (!src) {
+      setBtnTempState(btn, "无视频源", oldText);
+      return;
+    }
+
+    if (btn) {
+      btn.textContent = "存入中...";
+      btn.disabled = true;
+    }
+
+    try {
+      let blob = null;
+      if (src.startsWith("blob:")) {
+        blob = await requestHookedBlob(src);
+        if (!blob) {
+          try {
+            const resp = await fetch(src);
+            if (resp.ok) blob = await resp.blob();
+          } catch (_) {}
+        }
+      } else if (src.startsWith("data:")) {
+        blob = dataUrlToBlob(src, "video/mp4");
+      } else {
+        for (const cred of ["include", "omit"]) {
+          try {
+            const resp = await fetch(src, { credentials: cred });
+            if (resp.ok) {
+              blob = await resp.blob();
+              break;
+            }
+          } catch (_) {}
+        }
+
+        if (!blob && chrome?.runtime?.sendMessage) {
+          const bgResp = await new Promise((resolve) => {
+            chrome.runtime.sendMessage(
+              { type: "FETCH_AS_DATA_URL", url: src, fallbackMime: "video/mp4" },
+              (resp) => {
+                if (chrome.runtime.lastError) {
+                  resolve({ ok: false, error: chrome.runtime.lastError.message });
+                  return;
+                }
+                resolve(resp);
+              }
+            );
+          });
+          if (bgResp?.ok && bgResp.dataUrl) {
+            blob = dataUrlToBlob(bgResp.dataUrl, bgResp.mimeType || "video/mp4");
+          } else {
+            console.warn("[Gemini秒下] 后台拉取视频失败:", bgResp?.error, src);
+          }
+        }
+      }
+
+      if (!blob || blob.size === 0) {
+        setBtnTempState(btn, "读取失败", oldText);
+        return;
+      }
+
+      const ext = guessVideoExt(src, blob.type);
+      const videoMime =
+        blob.type && blob.type.startsWith("video/")
+          ? blob.type
+          : ext === "webm"
+            ? "video/webm"
+            : ext === "mov"
+              ? "video/quicktime"
+              : "video/mp4";
+      const normalizedBlob =
+        blob.type === videoMime ? blob : new Blob([blob], { type: videoMime });
+
+      const dims =
+        video.videoWidth && video.videoHeight
+          ? `_${video.videoWidth}x${video.videoHeight}`
+          : "";
+      const name = `gemini_video_${formatTimestamp()}${dims}`;
+
+      await stash.addVideoBlob(normalizedBlob, name);
+      setBtnTempState(btn, "已存入", oldText);
+    } catch (err) {
+      console.warn("[Gemini秒下] 存入视频失败:", err);
+      setBtnTempState(btn, "存入失败", oldText);
+    }
+  }
+
   function createActionButton(text, title, onClick) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -532,9 +663,15 @@
       "复制图片/GIF到剪贴板（快捷键 Alt+C）",
       (btn) => copyImageToClipboard(img, btn)
     );
+    const stashBtn = createActionButton(
+      "📥存入",
+      "存入右侧常用素材箱（超出上限按先进先出淘汰）",
+      (btn) => saveImageToStash(img, btn)
+    );
 
     bar.appendChild(dlBtn);
     bar.appendChild(copyBtn);
+    bar.appendChild(stashBtn);
   }
 
   function attachVideoToolbar(video) {
@@ -560,9 +697,15 @@
       "复制当前视频画面到剪贴板（失败时复制链接）",
       (btn) => copyVideoFrameOrLink(video, btn)
     );
+    const stashBtn = createActionButton(
+      "📥存入",
+      "存入右侧常用素材箱（超出上限按先进先出淘汰）",
+      (btn) => saveVideoToStash(video, btn)
+    );
 
     bar.appendChild(dlBtn);
     bar.appendChild(copyBtn);
+    bar.appendChild(stashBtn);
   }
 
   function scan() {
