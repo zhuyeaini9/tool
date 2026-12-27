@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini 生图秒下",
+  "version": "1.2.0",
+  "description": "快速下载 Gemini 生成的图片、GIF 动图与视频，并支持一键复制到剪贴板",
+  "permissions": ["downloads", "clipboardWrite"],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://*.googleusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["blob_hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

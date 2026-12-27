@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MyTexPacker.Tests/MyTexPacker.Tests.csproj" />
+  <Project Path="MyTexPacker/MyTexPacker.csproj" />
+</Solution>

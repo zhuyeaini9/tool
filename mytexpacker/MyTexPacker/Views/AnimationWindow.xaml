@@ -1,0 +1,48 @@
+<Window x:Class="MyTexPacker.Views.AnimationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="动画预览 / Animation Preview"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="480" Height="460"
+        WindowStartupLocation="CenterOwner"
+        Background="#F4F4F4">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Preview Stage -->
+        <Border Grid.Row="0" Background="{StaticResource CheckerboardBrush}" BorderBrush="#CCCCCC" BorderThickness="1" ClipToBounds="True">
+            <Grid>
+                <Image x:Name="FrameImage"
+                       Stretch="None"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor">
+                    <Image.LayoutTransform>
+                        <ScaleTransform x:Name="PreviewScale" ScaleX="1" ScaleY="1"/>
+                    </Image.LayoutTransform>
+                </Image>
+                <TextBlock x:Name="FrameInfoText"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Top"
+                           Margin="8"
+                           Padding="6,2"
+                           Background="#AA000000"
+                           Foreground="White"
+                           FontSize="11"/>
+            </Grid>
+        </Border>
+
+        <!-- Controls -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+            <Button x:Name="PlayPauseBtn" Content="暂停" Style="{StaticResource DarkActionButton}" Width="64" Click="PlayPauseBtn_Click"/>
+            <TextBlock Text="FPS:" VerticalAlignment="Center" Margin="14,0,6,0" FontSize="12"/>
+            <Slider x:Name="FpsSlider" Minimum="1" Maximum="60" Value="12" Width="110" VerticalAlignment="Center" ValueChanged="FpsSlider_ValueChanged"/>
+            <TextBlock x:Name="FpsLabel" Text="12" VerticalAlignment="Center" Width="26" Margin="6,0,0,0" FontSize="12"/>
+            <TextBlock Text="缩放:" VerticalAlignment="Center" Margin="10,0,6,0" FontSize="12"/>
+            <Slider x:Name="ZoomSlider" Minimum="0.25" Maximum="4" Value="1" Width="90" VerticalAlignment="Center" ValueChanged="ZoomSlider_ValueChanged"/>
+        </StackPanel>
+    </Grid>
+</Window>
